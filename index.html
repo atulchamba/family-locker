@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Digital Locker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com https://cdnjs.cloudflare.com; frame-src https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="theme-color" content="#14263a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Family Locker">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <nav class="nav" id="nav" aria-label="Main">
+    <div class="brand"><span class="brand-mark">FL</span><span class="brand-name">Family Locker</span></div>
+    <button data-view="dashboard" class="active"><i>🏠</i><span>Dashboard</span></button>
+    <button data-view="upload"><i>📤</i><span>Upload</span></button>
+    <button data-view="search"><i>🔎</i><span>Search</span></button>
+    <button data-view="family"><i>👪</i><span>Family</span></button>
+    <button data-view="expiry"><i>⏰</i><span>Expiry</span></button>
+    <button data-view="reports"><i>📊</i><span>Reports</span></button>
+    <button data-view="settings"><i>⚙️</i><span>Settings</span></button>
+  </nav>
+
+  <main class="main">
+    <header class="top">
+      <h1 id="title">Dashboard</h1>
+      <div class="user"><span id="user"></span> <button class="btn small ghost" id="lock-now" type="button">Lock</button> <button class="btn small ghost" id="signout-now" type="button">Sign out</button></div>
+    </header>
+
+    <section id="view-dashboard" class="view">
+      <div class="stats">
+        <div class="stat"><b id="stat-members">–</b><span>Family members</span></div>
+        <div class="stat"><b id="stat-docs">–</b><span>Documents stored</span></div>
+        <div class="stat warn"><b id="stat-soon">–</b><span>Expiring in 30 days</span></div>
+        <div class="stat bad"><b id="stat-expired">–</b><span>Expired</span></div>
+      </div>
+      <h2>Get started</h2>
+      <div class="quick">
+        <button class="btn" data-go="family">Add a family member</button>
+        <button class="btn ghost" data-go="upload">Upload a document</button>
+        <button class="btn ghost" data-go="search">Search documents</button>
+        <button class="btn ghost" data-go="expiry">Expiry tracker</button>
+      </div>
+      <p class="muted">Each member gets a private folder in Google Drive, with a sub-folder for every kind of document.</p>
+      <h2>Recently added</h2>
+      <div id="recent" class="recent"></div>
+    </section>
+
+    <section id="view-family" class="view hidden">
+      <div class="toolbar">
+        <button class="btn" id="addMember">Add member</button>
+        <label class="check"><input type="checkbox" id="showInactive"> Show inactive</label>
+      </div>
+      <div id="members" class="members"></div>
+    </section>
+
+    <section id="view-member" class="view hidden">
+      <div class="toolbar">
+        <button class="btn small ghost" id="mv-back">&larr; All family members</button>
+        <button class="btn small" id="mv-add">Add a document</button>
+        <label class="check"><input type="checkbox" id="mv-arch"> Include archived</label>
+      </div>
+      <div class="panel mvhead" id="mv-head"></div>
+      <div id="mv-list"></div>
+    </section>
+
+    <section id="view-expiry" class="view hidden">
+      <div class="tabs" id="x-tabs"></div>
+      <div id="x-list" class="results"></div>
+      <h2>Reminder emails</h2>
+      <div class="panel">
+        <p id="x-status"></p>
+        <div class="toolbar">
+          <label class="check">Link used in emails <input id="x-link" style="min-width:340px" placeholder="https://script.google.com/macros/s/.../exec"></label>
+          <button class="btn small" id="x-saveLink">Save link</button>
+        </div>
+        <p class="muted">Filled in automatically when you open the app. If the link in an email does not open, paste the address from your browser's address bar (ending in /exec) here and save.</p>
+        <div class="toolbar">
+          <label class="check">Remind at (days before expiry) <input id="x-days" style="min-width:300px"></label>
+          <button class="btn small" id="x-saveDays">Save schedule</button>
+          <button class="btn small ghost" id="x-defDays">Use detailed schedule</button>
+        </div>
+        <div class="toolbar">
+          <label class="check">Send at <input type="time" id="x-time" value="08:00"></label>
+          <button class="btn small" id="x-on">Turn on daily reminders</button>
+          <button class="btn small ghost" id="x-off">Turn off</button>
+          <button class="btn small ghost" id="x-preview">Preview what is due today</button>
+          <button class="btn small ghost" id="x-send">Send due reminders now</button>
+          <button class="btn small ghost" id="x-resend">Resend all reminders (test)</button>
+        </div>
+        <div id="x-plan" class="muted"></div>
+      </div>
+    </section>
+
+    <section id="view-search" class="view hidden">
+      <div class="searchbar">
+        <input id="s-q" type="search" placeholder="Try: Mother Aadhaar, Son 10th Marksheet, land records" autocomplete="off">
+        <button class="btn" id="s-go">Search</button>
+      </div>
+      <div class="filters">
+        <select id="s-member" aria-label="Family member"></select>
+        <select id="s-cat" aria-label="Category"></select>
+        <select id="s-type" aria-label="Document type"></select>
+        <select id="s-exp" aria-label="Expiry">
+          <option value="">Any expiry</option><option value="expired">Expired</option>
+          <option value="30">Expires in 30 days</option><option value="90">Expires in 90 days</option>
+          <option value="none">No expiry date</option>
+        </select>
+        <select id="s-status" aria-label="Status">
+          <option value="Active">Active</option><option value="Archived">Archived</option><option value="All">All</option>
+        </select>
+        <label class="check"><input type="checkbox" id="s-fav"> Favourites</label>
+        <label class="check">Uploaded from <input type="date" id="s-from"></label>
+        <label class="check">to <input type="date" id="s-to"></label>
+      </div>
+      <p class="muted" id="s-count"></p>
+      <div id="s-results" class="results"></div>
+    </section>
+
+    <section id="view-upload" class="view hidden">
+      <div class="panel">
+        <div class="seg">
+          <label><input type="radio" name="scope" value="Personal" checked> Belongs to one person</label>
+          <label><input type="radio" name="scope" value="Family Shared"> Shared by the family</label>
+        </div>
+        <div class="grid">
+          <label id="u-member-wrap">Family member *<select id="u-member"></select></label>
+          <label>Category *<select id="u-cat"></select></label>
+          <label>Document type *<select id="u-type"></select></label>
+          <label class="full">Document name<input id="u-name" maxlength="200" placeholder="Starts with the member, category and type. Add details after it."></label>
+          <label>Issue date<input type="date" id="u-issue"></label>
+          <label>Expiry date<input type="date" id="u-expiry"></label>
+          <label>Issuing authority<input id="u-auth" maxlength="100"></label>
+          <label>Tags<input id="u-tags" maxlength="200" placeholder="For example: original, scanned"></label>
+          <label class="full">Notes<textarea id="u-notes" rows="2" maxlength="500"></textarea></label>
+          <label class="check full"><input type="checkbox" id="u-remind"> Remind me before this expires</label>
+        </div>
+        <p class="hint" id="u-hint"></p>
+        <div class="drop" id="u-drop">
+          <button class="btn" id="u-scan" type="button">Scan document</button>
+          <label class="btn ghost" for="u-native">Phone scanner</label>
+          <label class="btn ghost" for="u-files">Choose files</label>
+          <input type="file" id="u-files" multiple hidden>
+          <input type="file" id="u-native" accept="application/pdf,image/*" multiple hidden>
+          <input type="file" id="u-scanin" accept="image/*" capture="environment" hidden>
+          <span class="muted" id="u-limits">Or drop files here. Add the front and back of a card as two files.</span>
+        </div>
+        <p class="muted">Scan document takes a photo with your camera, straightens the page and brightens the paper. Phone scanner opens your phone's own picker, where you can use its scan option if it has one (on an iPhone, choose Files, then the ⋯ menu, then Scan Documents).</p>
+        <div id="u-list" class="files"></div>
+        <label class="check hidden" id="u-combine-wrap"><input type="checkbox" id="u-combine"> Save the selected images as one PDF (pages follow the order shown, use the arrows to reorder)</label>
+        <div class="bar hidden" id="u-bar"><div id="u-fill"></div></div>
+        <p class="error hidden" id="u-error"></p>
+        <div class="toolbar">
+          <button class="btn" id="u-go">Upload</button>
+          <button class="btn ghost hidden" id="u-cancel">Stop after this file</button>
+          <button class="btn ghost" id="u-reset">Clear form</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-reports" class="view hidden">
+      <div class="tabs" id="rp-tabs">
+        <button data-rp="overview" class="active">Who has what</button>
+        <button data-rp="missing">Missing documents</button>
+        <button data-rp="export">Print or export</button>
+      </div>
+      <div id="rp-overview"></div>
+      <div id="rp-missing" class="hidden">
+        <div class="panel">
+          <label class="check">Documents everyone should have (separate with commas) <input id="rp-checklist" style="min-width:320px"></label>
+          <div class="toolbar"><button class="btn small" id="rp-save" type="button">Save list</button></div>
+          <p id="rp-sum"></p>
+        </div>
+        <div id="rp-table" class="tablewrap"></div>
+      </div>
+      <div id="rp-export" class="hidden">
+        <div class="panel">
+          <p>Print an index of everything stored, grouped by person and category. It lists names, categories and dates only, and contains no ID numbers.</p>
+          <div class="toolbar">
+            <button class="btn" id="rp-print" type="button">Print the document index</button>
+            <button class="btn ghost" id="rp-csv" type="button">Download as a spreadsheet (CSV)</button>
+          </div>
+          <p class="muted">The spreadsheet also includes your document notes. Keep it as private as the documents themselves.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view hidden">
+      <div class="tabs" id="st-tabs">
+        <button data-st="backup" class="active">Backups</button>
+        <button data-st="log">Activity log</button>
+        <button data-st="security">Security</button>
+        <button data-st="about">About</button>
+      </div>
+
+      <div id="st-backup">
+        <div class="panel">
+          <p id="bk-status"></p>
+          <div class="toolbar">
+            <button class="btn small" id="bk-run">Back up now</button>
+            <button class="btn small ghost" id="bk-verify">Check backups</button>
+          </div>
+          <div class="toolbar">
+            <label class="check">Daily backup at <select id="bk-hour"></select></label>
+            <button class="btn small" id="bk-on">Turn on daily backups</button>
+            <button class="btn small ghost" id="bk-off">Turn off</button>
+          </div>
+          <div class="toolbar">
+            <label class="check">Backup folder <input id="bk-folder" style="min-width:320px" placeholder="Paste a Drive folder link, or leave empty for the default"></label>
+            <button class="btn small ghost" id="bk-savefolder">Use this folder</button>
+          </div>
+          <div id="bk-result" class="muted"></div>
+        </div>
+        <h2>Backup history</h2>
+        <div id="bk-history" class="tablewrap"></div>
+        <h2>If something is lost</h2>
+        <div class="panel">
+          <ol class="steps">
+            <li><b>The database sheet is lost or damaged:</b> open the backup folder, then <i>Index</i>, and open the newest copy. Copy its ID from the address bar (the long text between /d/ and /edit).</li>
+            <li>In the script editor open <i>Diagnose.gs</i>, paste that ID into <i>relinkDatabase</i>, run it, then run <i>setup</i>. The app now uses the backup.</li>
+            <li><b>Document files are lost:</b> open the backup folder, then <i>Documents</i>, find the person's folder, and copy the files back into their folder inside FAMILY VAULT.</li>
+          </ol>
+          <p class="muted">The app never deletes anything from the backup folder. Backups only grow until you remove them yourself.</p>
+        </div>
+      </div>
+
+      <div id="st-log" class="hidden">
+        <div class="searchbar">
+          <input id="lg-q" type="search" placeholder="Search the log: a person, a document, an action, a word" autocomplete="off">
+          <select id="lg-action" aria-label="Action"></select>
+          <button class="btn" id="lg-go">Show</button>
+        </div>
+        <p class="muted" id="lg-count"></p>
+        <div id="lg-list" class="tablewrap"></div>
+      </div>
+
+      <div id="st-security" class="hidden">
+        <div class="panel">
+          <div class="grid">
+            <label>Lock the screen after
+              <select id="sec-lock">
+                <option value="0">Never</option><option value="2">2 minutes</option><option value="5">5 minutes</option>
+                <option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option>
+              </select>
+            </label>
+            <label class="check full"><input type="checkbox" id="sec-sens"> Ask for confirmation before opening, sharing or emailing sensitive documents</label>
+          </div>
+          <div class="toolbar">
+            <button class="btn small" id="sec-save" type="button">Save</button>
+            <button class="btn small ghost" id="sec-revoke" type="button">Sign out the installed app everywhere</button>
+          </div>
+          <p class="muted">The lock hides the screen and clears any open document from memory when you are idle or switch away for that long. It is a privacy screen, not a password. The real protection is your Google sign-in, so also keep your phone's screen lock on.</p>
+        </div>
+        <h2>Who can open this app</h2>
+        <div id="sec-users" class="tablewrap"></div>
+        <h2>Security checklist</h2>
+        <div class="panel">
+          <ul class="steps">
+            <li>The web app is deployed with <b>Execute as: Me</b> and <b>Who has access: Only myself</b>.</li>
+            <li><b>2-Step Verification</b> is on for your Google account.</li>
+            <li>No Drive folder in the vault is shared with a link. Do not use "Anyone with the link".</li>
+            <li>Full ID numbers are not typed into document names, notes or tags.</li>
+            <li>Daily backups are on, and Settings, Backups, shows a recent successful check.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="st-about" class="hidden">
+        <div class="panel" id="ab-body"></div>
+        <div class="hidden"><h2>Use it like a phone app</h2>
+        <div class="panel">
+          <label class="check"><input type="checkbox" id="ab-standalone"> Open full screen when added to the home screen</label>
+          <div class="toolbar"><button class="btn small" id="ab-save" type="button">Save</button></div>
+          <ol class="steps">
+            <li><b>iPhone (Safari):</b> open the app, tap Share, then Add to Home Screen. Remove an older shortcut first, and add it again after changing this setting.</li>
+            <li><b>Android (Chrome):</b> open the menu, then Add to Home screen, or Install app if it is offered.</li>
+            <li><b>Computer (Chrome or Edge):</b> open the menu, then Cast, save and share, then Create shortcut, and tick Open as window.</li>
+          </ol>
+          <p class="muted">This only makes a shortcut to this page, with a plain icon. For a real installable app with its own icon, host the installed web app on GitHub Pages as described in its README, then sign in there with Google. If signing in fails from the full-screen version on an iPhone, turn this setting off and add the shortcut again.</p>
+        </div></div>
+        <h2>Install this app</h2>
+        <div class="panel">
+          <ol class="steps">
+            <li><b>Android (Chrome):</b> open the menu, then Install app (or Add to Home screen).</li>
+            <li><b>iPhone (Safari):</b> tap Share, then Add to Home Screen.</li>
+            <li><b>Computer (Chrome or Edge):</b> click the install icon at the right of the address bar.</li>
+          </ol>
+          <p class="muted">Once installed it opens in its own window with its own icon. It needs an internet connection and asks you to sign in with Google. Your documents are never stored on the device.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-soon" class="view hidden">
+      <div class="empty" id="soon-text"></div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay hidden" id="memberModal">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h2 id="mTitle">Add member</h2>
+    <div class="grid">
+      <label class="full">Full name *<input id="f-name" maxlength="80" autocomplete="off"></label>
+      <label>Short name (used in file names)<input id="f-short" maxlength="20" autocomplete="off"></label>
+      <label>Relationship *<select id="f-rel"></select></label>
+      <label>Date of birth<input id="f-dob" type="date"></label>
+      <label>Contact number<input id="f-contact" maxlength="20" inputmode="tel"></label>
+      <label>Email<input id="f-email" type="email" maxlength="100"></label>
+      <label>Reminder email<input id="f-notify" type="email" maxlength="100" placeholder="Where expiry reminders go"></label>
+      <label class="full">Notes<textarea id="f-notes" rows="2" maxlength="500"></textarea></label>
+    </div>
+    <p class="error hidden" id="formError"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="mCancel">Cancel</button>
+      <button class="btn" id="mSave">Save member</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="viewModal">
+  <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+    <div class="vhead"><h2 id="vTitle"></h2>
+      <div><button class="btn small" id="vShare">Share</button> <button class="btn small ghost" id="vDownload">Download</button> <button class="btn small ghost" id="vClose">Close</button></div>
+    </div>
+    <div id="vBody" class="vbody"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="docModal">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <h2 id="dTitle">Edit document</h2>
+    <p class="muted" id="d-info"></p>
+    <div class="grid">
+      <label class="full">Document name<input id="d-name" maxlength="200"></label>
+      <label>Issue date<input type="date" id="d-issue"></label>
+      <label>Expiry date<input type="date" id="d-expiry"></label>
+      <label>Issuing authority<input id="d-auth" maxlength="100"></label>
+      <label>Tags<input id="d-tags" maxlength="200"></label>
+      <label class="full">Notes<textarea id="d-notes" rows="2" maxlength="500"></textarea></label>
+      <label class="check full"><input type="checkbox" id="d-remind"> Remind me before this expires</label>
+    </div>
+    <p class="error hidden" id="d-error"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="d-cancel">Close</button>
+      <button class="btn" id="d-save">Save changes</button>
+    </div>
+    <h3>Change owner, category or type</h3>
+    <div class="grid">
+      <label>Belongs to<select id="d-scope"><option value="Personal">One person</option><option value="Family Shared">Shared by the family</option></select></label>
+      <label id="d-member-wrap">Family member<select id="d-member"></select></label>
+      <label>Category<select id="d-cat"></select></label>
+      <label>Document type<select id="d-type"></select></label>
+    </div>
+    <div class="toolbar"><button class="btn small" id="d-move">Move document</button></div>
+    <h3>Replace with a new version</h3>
+    <div class="toolbar">
+      <input type="file" id="d-replace">
+      <button class="btn small" id="d-replaceGo">Upload new version</button>
+    </div>
+    <h3>Versions</h3>
+    <div id="d-versions"></div>
+  </div>
+</div>
+<input type="file" id="photoInput" accept="image/*" hidden>
+
+<div class="overlay hidden" id="shareModal">
+  <div class="dialog small" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <h2 id="shTitle">Share document</h2>
+    <p class="muted" id="sh-info"></p>
+    <p class="hint" id="sh-warn"></p>
+    <div class="sharebtns">
+      <button class="btn" id="sh-share">Share to apps (WhatsApp, Gmail and more)</button>
+      <button class="btn" id="sh-sharepdf">Share as PDF</button>
+      <button class="btn ghost" id="sh-print">Print</button>
+      <button class="btn ghost" id="sh-pdf">Save as PDF</button>
+      <button class="btn ghost" id="sh-email">Email to me</button>
+      <button class="btn ghost" id="sh-dl">Download original</button>
+    </div>
+    <p class="muted" id="sh-note"></p>
+    <div class="dialog-actions"><button class="btn ghost" id="sh-close">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="renewModal">
+  <div class="dialog small" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <h2 id="rTitle">Mark as renewed</h2>
+    <p class="muted" id="r-info"></p>
+    <label>New expiry date *<input type="date" id="r-date"></label>
+    <p class="error hidden" id="r-error"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="r-cancel">Cancel</button>
+      <button class="btn" id="r-save">Save renewal</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="scanModal">
+  <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="scTitle">
+    <h2 id="scTitle">Scan document</h2>
+    <p class="muted">Drag the four corners to the corners of the paper, choose a look, then add the page.</p>
+    <div class="scanwrap"><canvas id="sc-canvas"></canvas></div>
+    <div class="toolbar">
+      <button class="btn small ghost" id="sc-rotl" type="button">Rotate left</button>
+      <button class="btn small ghost" id="sc-rotr" type="button">Rotate right</button>
+      <label class="check">Look
+        <select id="sc-look">
+          <option value="clean">Clean colour</option>
+          <option value="mono">Black and white</option>
+          <option value="orig">Original photo</option>
+        </select>
+      </label>
+    </div>
+    <p class="error hidden" id="sc-error"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="sc-cancel" type="button">Cancel</button>
+      <button class="btn" id="sc-add" type="button">Add page</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="doneModal">
+  <div class="dialog small" role="alertdialog" aria-modal="true" aria-labelledby="dnTitle">
+    <h2 id="dnTitle">Upload complete</h2>
+    <div id="dn-body"></div>
+    <div class="dialog-actions"><button class="btn" id="dn-ok" type="button">OK</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="confirmModal">
+  <div class="dialog small" role="alertdialog" aria-modal="true">
+    <p id="confirmText"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="confirmNo">Cancel</button>
+      <button class="btn" id="confirmYes">Yes, continue</button>
+    </div>
+  </div>
+</div>
+<div id="loginScreen" class="lockscreen" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="logincard">
+    <div class="brand-mark big">FL</div>
+    <h1 id="loginTitle">Family Locker</h1>
+    <p id="login-msg">Sign in with your Google account to open your documents.</p>
+    <div id="g-signin"></div>
+    <p class="error hidden" id="login-error"></p>
+    <button class="btn hidden" id="install-btn" type="button">Install this app</button>
+    <p class="small">Only the Google accounts you have allowed can sign in.</p>
+  </div>
+</div>
+<div id="lockScreen" class="lockscreen hidden" role="dialog" aria-modal="true" aria-labelledby="lkTitle">
+  <div>
+    <h2 id="lkTitle">Locked</h2>
+    <p>The Family Locker hid your documents while it was idle.</p>
+    <button class="btn" id="lk-unlock" type="button">Unlock</button>
+  </div>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+<div id="printArea"></div>
+
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
