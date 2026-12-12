@@ -560,10 +560,9 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
     setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
   }
 
-  /** Asks for confirmation on sensitive documents, then fetches the file from the server. */
+  /** Fetches the file from the server. */
   function fetchFile(d, mode, versionId) {
-    var ok = d.sensitive ? ask('"' + d.name + '" is a sensitive document. Continue?') : Promise.resolve(true);
-    return ok.then(function (yes) { return yes ? api('getDocumentFile', d.id, !!d.sensitive, versionId || '', mode) : null; });
+    return api('getDocumentFile', d.id, true, versionId || '', mode);
   }
 
   function openFile(d, mode) {
@@ -592,6 +591,13 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
     view.url = ''; $('#vBody').innerHTML = ''; $('#viewModal').classList.add('hidden');
   }
 
+  /** Refreshes whichever list is showing (search, a person's documents, or expiry) after a document is deleted, archived or restored. */
+  function afterDocChange() {
+    $('#docModal').classList.add('hidden');
+    if (!$('#view-expiry').classList.contains('hidden')) loadExpiry(); else runSearch();   // runSearch reloads a person's list when that page is open
+    refresh(true);
+  }
+
   function docAction(a, d) {
     if (a === 'share') return shareDoc(d);
     if (a === 'view' || a === 'download') return openFile(d, a);
@@ -605,7 +611,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
     ask(text).then(function (yes) {
       if (!yes) return;
       var call = a === 'delete' ? api('deleteDocument', d.id) : api('setDocumentStatus', d.id, a === 'archive' ? 'Archived' : 'Active');
-      call.then(function () { toast(a === 'delete' ? 'Deleted.' : (a === 'archive' ? 'Archived.' : 'Restored.')); runSearch(); refresh(true); }).catch(errToast);
+      call.then(function () { toast(a === 'delete' ? 'Deleted.' : (a === 'archive' ? 'Archived.' : 'Restored.')); afterDocChange(); }).catch(errToast);
     });
   }
 
@@ -748,7 +754,8 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
       '<div class="actions"><button class="btn small" data-xact="renew" data-id="' + id + '">Mark renewed</button>' +
       '<button class="btn small ghost" data-xact="share" data-id="' + id + '">Share</button>' +
       '<button class="btn small ghost" data-xact="resend" data-id="' + id + '">Resend reminder</button>' +
-      '<button class="btn small ghost" data-xact="view" data-id="' + id + '">View</button></div></article>';
+      '<button class="btn small ghost" data-xact="view" data-id="' + id + '">View</button>' +
+      '<button class="btn small ghost" data-xact="delete" data-id="' + id + '">Delete</button></div></article>';
   }
 
   function renewedCard(r) {
@@ -860,7 +867,8 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
       '<div class="dinfo"><button class="dlink" data-mact="view" data-id="' + id + '">' + esc(d.name) + '</button>' +
       '<p>' + esc(d.type) + '</p><p class="muted">Uploaded ' + esc(d.uploadDate) + (d.expiryDate ? ', expires ' + esc(d.expiryDate) : '') + ', ' +
       esc(String(d.format).toUpperCase()) + ', ' + fmtSize(d.size) + '</p><div>' + docTags(d) + '</div></div>' +
-      '<div class="actions">' + b('download', 'Download') + b('share', 'Share') + b('edit', 'Edit') + '</div></article>';
+      '<div class="actions">' + b('download', 'Download') + b('share', 'Share') + b('edit', 'Edit') +
+      (d.status === 'Archived' ? b('restore', 'Restore') : b('archive', 'Archive')) + b('delete', 'Delete') + '</div></article>';
   }
 
   function memberRecord(id) {
@@ -978,7 +986,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
 
   function closeShare() { sh.token++; $('#shareModal').classList.add('hidden'); }
 
-  /** Loads the file (asking first for sensitive documents) and opens the share dialog. */
+  /** Loads the file and opens the share dialog. */
   function shareDoc(d) {
     toast('Preparing…');
     fetchFile(d, 'share').then(function (r) { if (r) openShare(d, r, toBlob(r)); }).catch(errToast);
@@ -1470,7 +1478,6 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
   function loadSecurity() {
     api('getSecuritySettings').then(function (s) {
       $('#sec-lock').value = String(s.autoLockMinutes);
-      $('#sec-sens').checked = s.confirmSensitive;
       $('#sec-users').innerHTML = tableHtml(['Email', 'Role'], s.users.map(function (u) { return [u.email, u.role]; }), 'No users listed.');
     }).catch(errToast);
   }
@@ -1559,6 +1566,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
   $('#vDownload').addEventListener('click', function () { if (view.blob) saveBlob(view.blob, view.name); });
   $('#d-cancel').addEventListener('click', function () { $('#docModal').classList.add('hidden'); });
   $('#d-save').addEventListener('click', saveDoc);
+  $('#d-delete').addEventListener('click', function () { if (sr.current) docAction('delete', sr.current); });
   $('#d-replaceGo').addEventListener('click', replaceDoc);
   $('#d-cat').addEventListener('change', fillMoveTypes);
   $('#d-scope').addEventListener('change', toggleMoveMember);
@@ -1591,7 +1599,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
     var d = xp.data.items.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
     if (!d) return;
     var xa = b.getAttribute('data-xact');
-    if (xa === 'view') openFile(d, 'view'); else if (xa === 'share') shareDoc(d); else if (xa === 'resend') resendNow(d.id); else openRenew(d);
+    if (xa === 'view') openFile(d, 'view'); else if (xa === 'share') shareDoc(d); else if (xa === 'resend') resendNow(d.id); else if (xa === 'delete') docAction('delete', d); else openRenew(d);
   });
   $('#x-saveLink').addEventListener('click', function () {
     api('saveAppLink', $('#x-link').value).then(function () { toast('Email link saved.'); loadExpiry(); }).catch(errToast);
@@ -1703,7 +1711,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
   $('#rp-print').addEventListener('click', printIndex);
   $('#rp-csv').addEventListener('click', downloadCsv);
   $('#sec-save').addEventListener('click', function () {
-    api('saveSecuritySettings', { autoLockMinutes: Number($('#sec-lock').value), confirmSensitive: $('#sec-sens').checked })
+    api('saveSecuritySettings', { autoLockMinutes: Number($('#sec-lock').value), confirmSensitive: true })
       .then(function (s) { setAutoLock(s.autoLockMinutes); toast('Security settings saved.'); }).catch(errToast);
   });
   $('#ab-save').addEventListener('click', function () {
@@ -1788,6 +1796,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
     if (act === 'view' || act === 'download') openFile(d, act);
     else if (act === 'share') shareDoc(d);
     else if (act === 'edit') openDoc(d);
+    else if (act === 'archive' || act === 'restore' || act === 'delete') docAction(act, d);
     else if (act === 'fav') api('setFavourite', d.id, !d.favourite).then(loadMemberDocs).catch(errToast);
   });
 
